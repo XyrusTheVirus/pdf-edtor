@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF editor architecture guide</title>
+<meta name="claude:search" content="An onboarding guide to the architecture of a browser-based PDF editor built from a React client, a Traefik gateway and Go microservices. Readers click parts of a system map, step through the edit model and the save request, and filter the numbered architecture rules. Styled like an engineering datasheet with a cobalt title strip.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0b0f,#e9ecf6);--mute:light-dark(#4a5068,#a3aac2);--zone:light-dark(#eef2ff,#131a33);--line:light-dark(#c9d2f2,#2a3560);--cob:#1240e0;--cobt:light-dark(#1240e0,#7d9bff);--warn:light-dark(#b42318,#ff8a7a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,4.6vw,50px);line-height:1.05}
+h2{font-size:clamp(24px,3vw,32px);margin-bottom:8px}
+h3{font-size:18px}
+p{margin:0 0 12px;max-width:70ch}
+a{color:var(--cobt)}
+code{font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.strip{background:var(--cob);color:#fff;padding:14px max(5vw,16px)}
+.strip .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;justify-content:space-between}
+.strip b{font-family:"Space Grotesk",sans-serif;font-weight:600;font-size:17px}
+.strip span{font-size:14px;opacity:.9}
+nav.scroll{display:flex;gap:6px;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);white-space:nowrap;background:var(--bg)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+nav a{text-decoration:none;color:var(--ink);font-size:14px;padding:8px 12px;border-radius:6px}
+nav a:hover,nav a:focus-visible{background:var(--zone)}
+.scroll{overflow-x:auto}.scroll a{flex:none}
+.lead{font-size:18px;color:var(--mute);margin-top:14px}
+.hero{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:24px;margin-top:24px;align-items:stretch}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
+.map{background:var(--zone);border:1px solid var(--line);border-radius:10px;padding:12px}
+.map svg{width:100%;height:auto;display:block;color:var(--ink)}
+.node{cursor:pointer}
+.node rect{fill:var(--bg);stroke:currentColor;stroke-width:1.4}
+.node.on rect{stroke:var(--cobt);stroke-width:3}
+.node:focus-visible{outline:none}.node:focus-visible rect{stroke:var(--cobt);stroke-width:3;stroke-dasharray:4 3}
+.node text{fill:currentColor;font:600 13px "Space Grotesk",sans-serif}
+.node .sub{font:400 11px Inter,sans-serif;fill:var(--mute)}
+.edge{stroke:currentColor;stroke-width:1.3;fill:none}
+.el{font:11px Inter,sans-serif;fill:var(--mute)}
+.panel{border:1px solid var(--line);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.panel h3{font-size:22px}
+.panel .k{font-size:13px;color:var(--mute);margin:6px 0 2px}
+.panel ul{margin:0;padding-left:18px}
+.panel li{margin:2px 0}
+.never li{color:var(--warn)}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:13px;padding:3px 8px;border-radius:5px;background:var(--zone);border:1px solid var(--line);cursor:pointer;color:var(--ink);font-family:inherit}
+.tag:hover,.tag:focus-visible{border-color:var(--cobt)}
+.zone{background:var(--zone)}
+.golden{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;margin-top:18px}
+.golden div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:16px}
+.golden b{display:block;font-family:"Space Grotesk",sans-serif;font-size:17px;margin-bottom:4px}
+.golden span{color:var(--mute);font-size:15px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:18px}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+button.b{font:500 15px Inter,sans-serif;min-height:44px;padding:0 14px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button.b:hover,button.b:focus-visible{border-color:var(--cobt);outline:2px solid transparent}
+button.p{background:var(--cob);color:#fff;border-color:var(--cob)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.sim{border:1px solid var(--line);border-radius:10px;padding:16px;background:var(--bg)}
+.layer{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px dashed var(--line)}
+.layer:first-child{border-top:0}
+.layer .lab{flex:0 0 120px;font-size:13px;color:var(--mute)}
+.layer ol{margin:0;padding-left:20px;font:14px/1.6 ui-monospace,Menlo,monospace}
+.layer ol li.undone{opacity:.35;text-decoration:line-through}
+.pill{display:inline-block;font-size:13px;padding:2px 8px;border-radius:5px;background:var(--zone);border:1px solid var(--line)}
+.steps{list-style:none;margin:0;padding:0;counter-reset:s}
+.steps li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;padding:10px;border-radius:8px;border:1px solid transparent}
+.steps li::before{counter-increment:s;content:counter(s);width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font:600 13px "Space Grotesk",sans-serif;border:1px solid var(--line)}
+.steps li.on{border-color:var(--cobt);background:var(--zone)}
+.steps li.on::before{background:var(--cob);color:#fff;border-color:var(--cob)}
+.steps small{display:block;color:var(--mute);font-size:14px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0}
+input#q{font:16px Inter,sans-serif;min-height:44px;padding:0 12px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--ink);flex:1 1 220px;max-width:360px}
+input#q:focus-visible{outline:2px solid var(--cobt)}
+.chip{font:500 14px Inter,sans-serif;min-height:40px;padding:0 12px;border-radius:20px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.chip[aria-pressed=true]{background:var(--cob);border-color:var(--cob);color:#fff}
+.ads{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px}
+.ad{border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--bg)}
+.ad.hl{border-color:var(--cobt);box-shadow:0 0 0 2px var(--cobt)}
+.ad h3{font-size:16px;display:flex;gap:8px;align-items:baseline}
+.ad h3 em{font-style:normal;color:var(--cobt);flex:none}
+.ad p{font-size:15px;margin:6px 0 0}
+.ad .pv{color:var(--mute);font-size:14px}
+.count{font-size:14px;color:var(--mute)}
+.tree{font:14px/1.7 ui-monospace,Menlo,monospace;background:var(--zone);border:1px solid var(--line);border-radius:10px;padding:16px;white-space:pre}
+.order{display:grid;gap:10px;margin-top:14px}
+.order div{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:12px;align-items:center}
+.order .bar{background:var(--zone);border:1px solid var(--line);border-left:6px solid var(--cob);border-radius:6px;padding:10px 12px;font-size:15px}
+.order .gate{border-left-color:var(--warn)}
+@media(max-width:600px){.order div{grid-template-columns:minmax(0,1fr)}}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{font-weight:600;font-size:14px;color:var(--mute)}
+footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.steps li,.ad{transition:background .15s,border-color .15s}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="strip"><div class="wrap"><b>Online PDF Editor · architecture guide</b><span>For new developers and agents · spine status: final, 14 Dec 2026 · AD-1 to AD-24</span></div></div>
+<nav class="scroll" aria-label="Sections"><a href="#map">System map</a><a href="#golden">Never break</a><a href="#editmodel">Edit model</a><a href="#save">Save path</a><a href="#rules">All rules</a><a href="#code">Where code goes</a><a href="#order">Build order</a><a href="#stack">Stack</a></nav>
+
+<section class="band" id="map"><div class="wrap">
+<h1>All PDF work happens in the browser. The server only authenticates users and stores encrypted bytes.</h1>
+<p class="lead">MuPDF runs in a Web Worker and is the only thing that touches PDF content. Every request passes through Traefik, which asks the auth service who the caller is. Each Go service owns its own Postgres database. Click any part of the map to see what it owns, what it must never do, and which rules govern it.</p>
+<div class="hero">
+<figure class="map" style="margin:0">
+<svg viewBox="0 0 760 470" role="img" aria-label="System map: the browser, containing the UI and a Web Worker with editmodel and engine, calls the Traefik gateway. Traefik checks every protected request with the auth service and routes to the auth and documents services. Each service has its own Postgres; documents also writes an encrypted blob store; Traefik uses Redis for rate limiting.">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<rect x="14" y="14" width="300" height="300" rx="10" fill="none" stroke="currentColor" stroke-dasharray="5 4" opacity=".55"/>
+<text x="28" y="38" class="el" style="font-weight:600">Browser (desktop)</text>
+<rect x="34" y="150" width="260" height="150" rx="8" fill="none" stroke="currentColor" stroke-dasharray="2 3" opacity=".5"/>
+<text x="46" y="170" class="el">Web Worker · single writer</text>
+<path class="edge" d="M164 108V150" marker-end="url(#ar)"/><text x="172" y="134" class="el">commands</text>
+<path class="edge" d="M314 80H388" marker-end="url(#ar)"/><text x="322" y="72" class="el">all /api calls</text>
+<path class="edge" d="M520 80H578" marker-end="url(#ar)"/><text x="524" y="70" class="el">ForwardAuth</text>
+<path class="edge" d="M454 112V196" marker-end="url(#ar)"/><text x="462" y="160" class="el">/api/documents</text>
+<path class="edge" d="M650 112V196" marker-end="url(#ar)"/><text x="658" y="160" class="el">/api/auth</text>
+<path class="edge" d="M454 262V330" marker-end="url(#ar)"/>
+<path class="edge" d="M400 112L330 400" marker-end="url(#ar)"/>
+<path class="edge" d="M650 262V330" marker-end="url(#ar)"/>
+<text x="282" y="340" class="el">rate limit</text>
+<g class="node" data-k="ui" tabindex="0" role="button" aria-label="UI"><rect x="44" y="50" width="240" height="58" rx="7"/><text x="60" y="76">ui</text><text x="60" y="96" class="sub">toolbar · page view · Frame · stepper</text></g>
+<g class="node" data-k="editmodel" tabindex="0" role="button" aria-label="editmodel"><rect x="44" y="182" width="240" height="46" rx="7"/><text x="60" y="203">editmodel</text><text x="60" y="220" class="sub">schema · commands · undo</text></g>
+<g class="node" data-k="engine" tabindex="0" role="button" aria-label="engine"><rect x="44" y="240" width="240" height="50" rx="7"/><text x="60" y="262">engine + typeset</text><text x="60" y="280" class="sub">MuPDF WASM · fonts · flatten</text></g>
+<g class="node" data-k="gateway" tabindex="0" role="button" aria-label="Traefik gateway"><rect x="390" y="50" width="130" height="62" rx="7"/><text x="406" y="78">Traefik</text><text x="406" y="98" class="sub">gateway</text></g>
+<g class="node" data-k="auth" tabindex="0" role="button" aria-label="auth service"><rect x="580" y="50" width="150" height="62" rx="7"/><text x="596" y="78">auth</text><text x="596" y="98" class="sub">Go · sole token issuer</text></g>
+<g class="node" data-k="documents" tabindex="0" role="button" aria-label="documents service"><rect x="390" y="198" width="160" height="64" rx="7"/><text x="406" y="226">documents</text><text x="406" y="246" class="sub">Go · encrypts at rest</text></g>
+<g class="node" data-k="authdb" tabindex="0" role="button" aria-label="auth Postgres"><rect x="580" y="198" width="150" height="64" rx="7"/><text x="596" y="226">auth Postgres</text><text x="596" y="246" class="sub">users · sessions</text></g>
+<g class="node" data-k="docsdb" tabindex="0" role="button" aria-label="documents Postgres"><rect x="390" y="332" width="160" height="56" rx="7"/><text x="406" y="356">documents Postgres</text><text x="406" y="374" class="sub">versions · keys · profile</text></g>
+<g class="node" data-k="blob" tabindex="0" role="button" aria-label="blob store"><rect x="580" y="332" width="150" height="56" rx="7"/><text x="596" y="356">blob store</text><text x="596" y="374" class="sub">ciphertext only</text></g>
+<g class="node" data-k="redis" tabindex="0" role="button" aria-label="Redis"><rect x="250" y="402" width="140" height="50" rx="7"/><text x="266" y="424">Redis</text><text x="266" y="442" class="sub">gateway only</text></g>
+<path class="edge" d="M550 252L610 330" marker-end="url(#ar)"/>
+</svg>
+</figure>
+<aside class="panel" id="panel" aria-live="polite"></aside>
+</div>
+</div></section>
+
+<section class="band zone" id="golden"><div class="wrap">
+<h2>Six things you must never do</h2>
+<p>These are the rules contributors break most often. Each one exists to stop a failure the spec forbids.</p>
+<div class="golden" id="gold"></div>
+</div></section>
+
+<section class="band" id="editmodel"><div class="wrap">
+<h2>The base PDF never changes. Edits are a list the worker replays.</h2>
+<p>A document is <code>{ base PDF, edit list }</code>. Each gesture becomes one command. Undo doesn't run an inverse operation: it rebuilds the state from the base plus the list up to the previous command. Try it:</p>
+<div class="two">
+<div class="sim">
+<div class="row" id="cmds"></div>
+<div class="row"><button class="b" id="undo">Undo</button><button class="b" id="redo">Redo</button><button class="b p" id="dl">Download (flatten)</button></div>
+<div class="layer"><div class="lab">Base PDF</div><div><span class="pill">severance-letter.pdf</span> <span class="count">fixed at creation, shared by every version</span></div></div>
+<div class="layer"><div class="lab">Edit list · in worker</div><ol id="list"></ol></div>
+<div class="layer"><div class="lab">UI projection</div><div id="proj"></div></div>
+<div class="layer"><div class="lab">Output</div><div id="out" class="count">Nothing downloaded yet.</div></div>
+</div>
+<div>
+<h3>Why it is built this way</h3>
+<ul>
+<li><b>Nothing jumps.</b> Positions are stored in unrotated PDF points (AD-4). Only the engine converts them to screen pixels, so zoom level and page rotation can't shift anything.</li>
+<li><b>Edits survive upgrades.</b> Text commands are anchored to the base PDF with <code>originalText</code> and <code>bbox</code>, and checked before each apply (AD-18).</li>
+<li><b>One writer.</b> Only the worker holds the list. The UI receives revisioned snapshots and drops stale ones (AD-3).</li>
+<li><b>Frames stay live until download.</b> Signatures, images and form text are one <code>Frame</code> type. Screen and download share one ordering rule: <code>(pageIndex, z, frameId)</code> (AD-19).</li>
+<li><b>Downloads are clean.</b> Flattening burns everything in, removes the replaced text and drops the edit list (AD-11).</li>
+</ul>
+<p class="count">The commands and the file name above are examples.</p>
+</div>
+</div>
+</div></section>
+
+<section class="band zone" id="save"><div class="wrap">
+<h2>A save passes four guards before it creates a version</h2>
+<div class="row"><button class="b" id="prev">Previous step</button><button class="b p" id="next">Next step</button></div>
+<ol class="steps" id="steps"></ol>
+</div></section>
+
+<section class="band" id="rules"><div class="wrap">
+<h2>The 24 rules</h2>
+<p>Every rule is binding, and every one was agreed with the product owner. The full text, with <i>Binds</i>, <i>Prevents</i> and <i>Rule</i> for each, is in <code>architecture-online-pdf-editor.md</code>. If your change would break a rule, raise it; don't route around it.</p>
+<div class="filters"><input id="q" type="search" placeholder="Search rules, e.g. cookie, font, 409" aria-label="Search rules"><div id="chips" class="filters" style="margin:0"></div></div>
+<p class="count" id="cnt"></p>
+<div class="ads" id="ads"></div>
+</div></section>
+
+<section class="band zone" id="code"><div class="wrap">
+<h2>Where your code goes</h2>
+<p>One monorepo. Each Go service is its own module. Services never import each other, and API shapes come only from <code>contracts/</code> (AD-16).</p>
+<div class="scroll"><div class="tree">pdf-editor/
+  apps/web/src/ui/              toolbar, page view, Frame, signature pad, form stepper
+  apps/web/src/editmodel/       schema, commands, validation, undo, migrations  (runs in worker)
+  apps/web/src/engine/          worker entry, protocol.ts, MuPDF, coordinates, flatten, encrypt
+  apps/web/src/engine/typeset/  extract, redact helper, font choice, line layout, content stream
+  apps/web/src/api/             generated client (never hand-written)
+  apps/web/public/fonts/        versioned OFL fallback fonts
+  services/auth/                users, identities, sessions, JWT, /verify, recovery, bootstrap
+  services/documents/           documents, versions, assets, user_profile, crypto, BlobStore, sweeper
+  gateway/                      Traefik config: routes, ForwardAuth, header strip, limits
+  contracts/                    auth.yaml, documents.yaml (OpenAPI 3.0.3)
+  deploy/compose/               local stack       deploy/k8s/  later
+  testdata/golden/              fidelity corpus
+  go.work · LICENSE (AGPL-3.0-or-later) · THIRD_PARTY.md</div></div>
+</div></section>
+
+<section class="band" id="order"><div class="wrap">
+<h2>Build order: a fidelity gate first, sign-in features last</h2>
+<p>Step 1 already includes a minimal login against a bootstrap account. The data is per-user from day one and never needs migrating.</p>
+<div class="order" id="ord"></div>
+</div></section>
+
+<section class="band zone" id="stack"><div class="wrap">
+<h2>Pinned stack</h2>
+<p class="count">Versions checked against npm, GitHub and Docker Hub on 13 Dec 2026. Once the code exists, it is the source of truth for these.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Component</th><th>Version</th><th>Role</th></tr></thead><tbody id="stk"></tbody></table></div>
+</div></section>
+
+<footer class="band"><div class="wrap">
+<p>Source of truth: <code>_bmad-output/initiative-pdf-editor/architecture-online-pdf-editor/architecture-online-pdf-editor.md</code>, decision log <code>.memlog.md</code> and review reports in <code>reviews/</code>. This guide summarises those files. If the two disagree, the spine wins.</p>
+</div></footer>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const parts={
+ui:{t:'ui (React)',o:['Toolbar, page view, the one Frame component, signature pad, form stepper','Caret as a logical {anchorId, offset}','The single viewport transform, built from geometry the engine supplies'],n:['Hold or call a MuPDF object','Keep its own copy of the edit list','Store pixel coordinates','Read the auth cookie'],a:['AD-3','AD-4','AD-9','AD-19','AD-22']},
+editmodel:{t:'editmodel (in worker)',o:['The edit-list schema and its schemaVersion','The command set: replaceText, placeFrame, fillField and others','Validation, undo and redo by replay, migrations'],n:['Run on the main thread','Drop commands it does not understand: refuse newer schemas instead','Embed asset bytes in the list'],a:['AD-2','AD-3','AD-5','AD-18','AD-20','AD-21']},
+engine:{t:'engine + typeset (MuPDF WASM)',o:['The only PDF engine in the system','Text pipeline: extract, redact (text only), choose font, lay out, write content stream','Coordinate conversion, flatten, AES-256 download encryption'],n:['Use applyRedactions defaults (black boxes)','Choose fonts at replay time','Load fonts from a CDN','Send the passphrase anywhere'],a:['AD-1','AD-4','AD-6','AD-11','AD-18']},
+gateway:{t:'Traefik gateway',o:['Routing, ForwardAuth on every protected route','Stripping client-sent X-User-Id on every router','Rate limiting (Redis) and per-route body limits'],n:['Contain business or auth logic','Expose a service port to the host','Grow the public route list without review'],a:['AD-7','AD-15','AD-23']},
+auth:{t:'auth service (Go)',o:['Users, identities, credentials (argon2id), sessions','Issuing JWTs and /verify (200 with X-User-Id, or 401)','Recovery, verified email, login throttling, bootstrap account'],n:['Store profile details (name, phone)','Mint IDs for anything but users and sessions','Read the cookie on its own protected endpoints'],a:['AD-8','AD-9','AD-13','AD-22']},
+documents:{t:'documents service (Go)',o:['Documents, immutable versions (current + 3), restore','Assets, assetRefs and their lifetimes; user_profile','Envelope encryption and the BlobStore'],n:['Parse PDFs or read edit lists','Answer 403 or 409 for another user\'s item (always 404)','Delete blob files inside a transaction'],a:['AD-10','AD-12','AD-14','AD-21','AD-24']},
+authdb:{t:'auth Postgres',o:['Users, identities, factors, sessions, throttle counters'],n:['Be read by any other service','Hold foreign keys to the documents database'],a:['AD-8','AD-10']},
+docsdb:{t:'documents Postgres',o:['Version rows (UNIQUE document_id + number), wrapped keys, asset pins, user_profile','Plaintext only for ids, owner, times, sizes, schemaVersion, assetRefs, kind'],n:['Store plaintext names, phone or content'],a:['AD-10','AD-12','AD-14']},
+blob:{t:'blob store',o:['Ciphertext only, under random owner-prefixed keys','A local folder in v1, cloud later behind BlobStore'],n:['Deduplicate content across users','Be touched by anything but BlobStore'],a:['AD-12','AD-23']},
+redis:{t:'Redis',o:['Traefik\'s distributed rate-limit counters'],n:['Be used by any service as a cache or session store'],a:['AD-15']}
+};
+const ads=[
+['AD-1','MuPDF in the browser is the only PDF engine','engine','No service reads PDF bytes beyond the size and magic-byte check. No second PDF library. mupdf is pinned exactly.','Preview and saved file coming from different engines'],
+['AD-2','The state is the original PDF plus an ordered edit list','editor','The base is fixed at creation and shared by every version. Each user action is one command.','Each feature changing the PDF in its own way'],
+['AD-3','The worker owns the only copy of the edit list','editor','editmodel and engine run in one Web Worker. The UI gets revisioned projections. Undo replays. One gesture, one command.','Cursor jumps and saves that differ from the screen'],
+['AD-4','One coordinate space, converted only by the engine','editor','Unrotated MediaBox points, y up, 0-based pageIndex. No pixels are ever stored.','Edits shifting with zoom, rotation or CropBox'],
+['AD-5','Edit-list schema is versioned and owned by the frontend','editor','Migrations live in editmodel. A newer schema means refuse and reload. The server stores it encrypted and never reads it.','A stale tab silently dropping commands'],
+['AD-6','One text-replacement pipeline and one font policy','engine','Extract, redact text only, choose font (embedded, then MuPDF built-in, then bundled OFL), lay out, write. The font is recorded in the command.','Black boxes, mismatched fonts, re-render drift'],
+['AD-7','Every protected request is authenticated through ForwardAuth','security','Strip X-User-Id on every router. /verify returns 200 with the header, or 401. Services reject requests without it. Only Traefik publishes a port.','Forged identity headers'],
+['AD-8','Auth service owns identity and sessions','auth','Permanent UUIDv7 user IDs, argon2id, server sessions with idle and absolute timeouts, a JWT with no refresh token. Linking needs verified emails. Bootstrap account from day one.','Orphaned files and account takeover'],
+['AD-9','JWT in an httpOnly cookie, on one origin','auth','Secure, HttpOnly, SameSite=Lax. The frontend never reads it. Traefik serves the app and the API on one origin.','Token theft and scattered token storage'],
+['AD-10','Database per service, every query scoped to the user','data','Separate Postgres databases. owner_id filtering in the repository layer. Another user\'s item is always 404.','Cross-user leaks and schema coupling'],
+['AD-11','Downloads are flattened, clean and built in the browser','engine','Burn frames in screen order, flatten form widgets, remove replaced text. The passphrase stays in the browser.','Leaking the edit list or the passphrase'],
+['AD-12','Envelope encryption at rest in the document service','data','AES-256-GCM data key per object, wrapped by the master key. AAD binds owner, kind, id and key id. No deduplication. A short plaintext allow-list.','Plaintext at rest and row-to-blob mix-ups'],
+['AD-13','Service secrets are read from mounted files','ops','DOCS_MASTER_KEY_FILE and AUTH_SIGNING_KEY_FILE. Hosted, they come from GitHub secrets via the deploy workflow. Offline backups are mandatory.','Keys in git, images or logs'],
+['AD-14','Immutable versions, current + 3, optimistic concurrency','data','UNIQUE(document_id, number). 409 with currentVersion. Blobs are written before the transaction and swept after it. Old versions are read-only, with a restore endpoint.','Lost work and pruning races'],
+['AD-15','Stateless services that scale horizontally','ops','No in-memory state. Redis is for the gateway only. Trusted proxy CIDRs. Internal /healthz and /readyz.','Breakage once there are replicas'],
+['AD-16','Services share only contracts','ops','One Go module per service, joined by go.work. OpenAPI 3.0.3 in contracts/. Generated stubs and client.','Coupling through shared code'],
+['AD-17','Licence AGPL-3.0-or-later','ops','Third-party assets keep their own licences, listed in THIRD_PARTY.md. The app links to its source.','Breaching MuPDF\'s licence'],
+['AD-18','Text edits are anchored to the base PDF','editor','{pageIndex, anchorId, charRange, originalText, bbox}. A later edit amends the earlier command instead of chaining onto it. A mismatch flags the edit. Upgrading mupdf requires the golden tests to pass.','Edits landing on the wrong words'],
+['AD-19','One frame type serves every placed object','editor','kind: image, signature, formText or scanPatch. Client-minted frameId and an explicit z. Signatures are vector strokes, and colour is frame style.','Screen and download stacking differently'],
+['AD-20','Form fields have one identity and one fill path','editor','Automatic mode: fillField on {fqName, widgetObj}, flattened at download. Manual mode: candidateSpots, then frames. No overlap allowed.','Entries vanishing or appearing twice'],
+['AD-21','Assets are references with server-tracked lifetimes','data','A plaintext assetRefs list on each save, owner-checked (422) and pinned. Soft delete. Served as attachment with nosniff.','Old versions breaking when an asset is deleted'],
+['AD-22','Cross-site defence has named owners','security','Origin or Sec-Fetch-Site checks in /verify and on public auth endpoints. JSON plus X-Requested-With. A strict CSP.','CSRF that falls between teams'],
+['AD-23','Operations: migrations, backups, limits','ops','Migrations under an advisory lock. Nightly pg_dump and a blob copy, with a restore drill. Per-route body limits (50, 10 and 5 MB). traceId in every log line.','Migration races and data loss'],
+['AD-24','User profile lives in the document service','data','user_profile keyed by user ID and created on first request. Name and phone are encrypted. Email and username stay in auth.','Two owners of user details']
+];
+const areas=['all','editor','engine','security','auth','data','ops'];
+const gold=[
+['Don\'t add a PDF library anywhere else','MuPDF in the worker is the only engine. A second engine means the preview and the saved file differ. AD-1'],
+['Don\'t store pixels','Store unrotated PDF points. Only the engine converts them. AD-4'],
+['Don\'t change the PDF outside the worker','Send a command. The worker owns the only copy of the edit list. AD-3'],
+['Don\'t trust an identity header you didn\'t get from Traefik','Services read X-User-Id only after ForwardAuth, and requests without it are rejected. AD-7'],
+['Don\'t write plaintext to storage','Encrypt every object, including names and phone numbers. Only the allow-listed fields stay plain. AD-12'],
+['Don\'t import another service\'s code','Share only OpenAPI contracts. Generate stubs and clients from them. AD-16']
+];
+const cmdsDef=[['replaceText','replaceText p0 "12 March" → "19 March" font=embedded:F3'],['placeFrame','placeFrame signature z=1 @ (72, 140) pt'],['moveFrame','moveFrame f-01 → (96, 150) pt'],['fillField','fillField "employee.name" = "Sam Lee"']];
+const steps=[
+['Worker flushes the pending gesture and serializes at a known revision','Produces editList with its schemaVersion, plus the plaintext assetRefs list. AD-3, AD-5'],
+['Browser sends PUT /api/documents/{id} with baseVersion','The cookie goes along automatically. JS adds X-Requested-With and sends JSON. AD-9, AD-22'],
+['Traefik strips any X-User-Id the client sent','Every router does this, public ones included. AD-7'],
+['Traefik calls auth /verify through ForwardAuth','Checks the signature, that the session is live and the Origin. Returns 200 with X-User-Id, or 401. AD-7, AD-8, AD-22'],
+['documents encrypts the edit list and writes the blob first','A fresh data key, AAD bound to owner, kind, id and key id. AD-12'],
+['One transaction inserts version baseVersion + 1','The owner filter and UNIQUE(document_id, number) apply. Someone else\'s document gets 404. A lost race gets 409 with currentVersion. AD-10, AD-14'],
+['assetRefs are checked and pinned, and old versions are pruned','Another owner\'s asset gets 422. Versions older than current minus 3 are deleted and their blobs marked unreferenced. AD-14, AD-21'],
+['Commit, return the new version; the sweeper deletes blobs later','Orphan blobs are harmless. A rollback never loses a file still in use. AD-14']
+];
+const order=[
+['Gate','Fidelity spike: replace text in one line, then reflow a paragraph, on real PDFs. It decides whether AD-1 and AD-6 hold.',1],
+['Step 1','Text editing (CAP-1, 2, 3), save to the server with versions, download with optional passphrase (CAP-7, 12), minimal login with the bootstrap account',0],
+['Step 2','Signatures and images: the Frame type, the signature pad, asset references (CAP-5, 6), form filling in both modes (CAP-4)',0],
+['Step 3','Full sign-in: registration with a verified email, recovery (CAP-13), access rules hardened (CAP-8, 9)',0],
+['Later','Google SSO and TOTP 2FA, hosting with Kubernetes and HPA, cloud blob storage, upload scanning',0]
+];
+const stack=[['mupdf (MuPDF.js)','1.28.6, exact pin','PDF engine in the worker'],['React / Vite (TS)','19.3 / 8.4','Web app'],['Node.js','26 LTS','Frontend tooling'],['Go','1.27 (go1.27.5)','auth, documents'],['oapi-codegen','v2.9','Go server stubs'],['openapi-typescript + openapi-fetch','7.13','TS client'],['Traefik','v3.8','Gateway'],['PostgreSQL','18.7','One database per service'],['Redis','8.12','Gateway rate limit'],['Mailpit','v1.35.1','Local recovery email'],['Docker Compose','Docker 28','Local stack']];
+
+const $=id=>document.getElementById(id);
+const panel=$('panel');
+function show(k){
+  const p=parts[k];
+  document.querySelectorAll('.node').forEach(n=>n.classList.toggle('on',n.dataset.k===k));
+  panel.innerHTML=`<h3>${esc(p.t)}</h3><div class="k">Owns</div><ul>${p.o.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><div class="k">Must never</div><ul class="never">${p.n.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><div class="k">Governed by</div><div class="tags">${p.a.map(a=>`<button class="tag" data-ad="${a}">${a}</button>`).join('')}</div>`;
+}
+document.querySelectorAll('.node').forEach(n=>{n.addEventListener('click',()=>show(n.dataset.k));n.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show(n.dataset.k)}})});
+panel.addEventListener('click',e=>{const a=e.target.closest('[data-ad]');if(!a)return;jump(a.dataset.ad)});
+show('engine');
+
+$('gold').innerHTML=gold.map(g=>`<div><b>${esc(g[0])}</b><span>${esc(g[1])}</span></div>`).join('');
+
+let list=[],pos=0,rev=0;
+$('cmds').innerHTML=cmdsDef.map((c,i)=>`<button class="b" data-c="${i}">+ ${c[0]}</button>`).join('');
+function render(){
+  $('list').innerHTML=list.length?list.map((c,i)=>`<li class="${i>=pos?'undone':''}">${esc(c)}</li>`).join(''):'<li class="undone">empty</li>';
+  $('proj').innerHTML=`<span class="pill">revision ${rev}</span> <span class="count">screen = base + commands 1 to ${pos}, replayed</span>`;
+  $('undo').disabled=pos===0;$('redo').disabled=pos===list.length;
+}
+$('cmds').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;list=list.slice(0,pos);list.push(cmdsDef[b.dataset.c][1]);pos=list.length;rev++;render()});
+$('undo').addEventListener('click',()=>{if(pos>0){pos--;rev++;render()}});
+$('redo').addEventListener('click',()=>{if(pos<list.length){pos++;rev++;render()}});
+$('dl').addEventListener('click',()=>{$('out').textContent=pos?`Flattened PDF: ${pos} command(s) burned in, replaced text removed, no edit list inside. Built in the browser, nothing sent to the server.`:'Flattened PDF identical to the base: there are no commands to apply.'});
+render();
+
+let st=0;
+function rs(){ $('steps').innerHTML=steps.map((s,i)=>`<li class="${i===st?'on':''}"><div><b>${esc(s[0])}</b><small>${esc(s[1])}</small></div></li>`).join(''); $('prev').disabled=st===0;$('next').disabled=st===steps.length-1;}
+$('next').addEventListener('click',()=>{if(st<steps.length-1){st++;rs()}});
+$('prev').addEventListener('click',()=>{if(st>0){st--;rs()}});
+rs();
+
+let area='all';
+$('chips').innerHTML=areas.map(a=>`<button class="chip" data-a="${a}" aria-pressed="${a==='all'}">${a}</button>`).join('');
+function ra(){
+  const q=$('q').value.trim().toLowerCase();
+  const f=ads.filter(a=>(area==='all'||a[2]===area)&&(!q||a.join(' ').toLowerCase().includes(q)));
+  $('cnt').textContent=`${f.length} of ${ads.length} rules`;
+  $('ads').innerHTML=f.map(a=>`<article class="ad" id="r-${a[0]}"><h3><em>${a[0]}</em>${esc(a[1])}</h3><p>${esc(a[3])}</p><p class="pv">Prevents: ${esc(a[4])}</p></article>`).join('');
+}
+$('chips').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;area=b.dataset.a;document.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c===b));ra()});
+$('q').addEventListener('input',ra);
+function jump(id){area='all';$('q').value='';document.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c.dataset.a==='all'));ra();const el=$('r-'+id);if(!el)return;el.scrollIntoView({block:'center'});document.querySelectorAll('.ad.hl').forEach(x=>x.classList.remove('hl'));el.classList.add('hl')}
+ra();
+
+$('ord').innerHTML=order.map(o=>`<div><b>${esc(o[0])}</b><div class="bar ${o[2]?'gate':''}">${esc(o[1])}</div></div>`).join('');
+$('stk').innerHTML=stack.map(s=>`<tr><td>${esc(s[0])}</td><td>${esc(s[1])}</td><td>${esc(s[2])}</td></tr>`).join('');
+}
+</script>
+</body>
+</html>

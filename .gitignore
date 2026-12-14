@@ -22,8 +22,7 @@ profile.cov
 # Dependency directories (remove the comment below to include it)
 # vendor/
 
-# Go workspace file
-go.work
+# Go workspace: go.work is committed (architecture AD-16)
 go.work.sum
 
 # env file
@@ -32,3 +31,28 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# Node / web app
+node_modules/
+dist/
+*.tsbuildinfo
+.vite/
+
+# Secrets, keys and local certificates (never committed; architecture AD-13)
+.env.*
+secrets/
+*.key
+*.pem
+bootstrap-credentials*
+
+# Local runtime data (encrypted blob folder, database volumes)
+data/
+
+# The owner's real PDFs: local only, never committed
+private/
+
+# Personal BMad settings
+_bmad/custom/config.user.toml
+
+# OS
+.DS_Store

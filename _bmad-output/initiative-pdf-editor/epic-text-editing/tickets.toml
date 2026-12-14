@@ -1,0 +1,157 @@
+# epic-text-editing — the agreed stories. The order of the tables is the build order.
+
+[[entry]]
+id = 1
+type = "spike"
+title = "Fidelity spike on real PDFs"
+description = "Answers whether MuPDF.js with the AD-6 pipeline can (stage 1) replace text within one line in the original embedded font on the original baseline with nothing else moving, and (stage 2) reflow a paragraph keeping its indent and alignment, on the owner's real PDFs; every later entry waits on the answer, recorded in this spike's plan and in the architecture's Delivery Gates, together with the traits of the real PDFs (producer, font types, subsetting, page geometry) that the dummy corpus must mirror."
+verify = "The owner compares each stage's output with the original in a standard viewer and records pass or fail; a fail stops the epic and reopens AD-1 and AD-6."
+covers = ["CAP-1", "CAP-2"]
+after = []
+hitl = true
+risk = "high"
+done_checkpoint = true
+references = ["_bmad-output/initiative-pdf-editor/architecture-online-pdf-editor/architecture-online-pdf-editor.md, Delivery Gates"]
+notes = ["Nothing real and sensitive will go to repository."]
+
+[[entry]]
+id = 2
+type = "story"
+title = "Repository, web app and CI tracer bullet"
+description = "In the existing repository (AGPL LICENSE and .gitignore already committed), adds THIRD_PARTY.md and the AGPL-or-later notice in the README, and stands up the Vite React app whose Web Worker loads the exactly pinned mupdf and answers typed revisioned messages, so a local PDF of up to 50 MB opens from bytes, renders page one, and downloads back unchanged through the engine; the page links to its source, and GitHub Actions runs typecheck, lint and unit tests. Open-from-bytes is what epic-private-storage reuses. The owner's step: confirm the first GitHub Actions run appears and passes on the repository."
+verify = "The owner opens a dummy PDF at the local dev URL, sees page one rendered, downloads it, sees a 51 MB file refused, and sees the first CI run on GitHub pass."
+covers = ["E1.3", "E1.5"]
+after = [1]
+hitl = true
+risk = "medium"
+notes = []
+
+[[entry]]
+id = 3
+type = "story"
+title = "Edit model core and worker command loop"
+description = "Defines edit-list schema version 1 with schemaVersion and migrations, processes commands one at a time in the worker, rebuilds state for undo and redo by replay from the base or a checkpoint, refuses a list newer than the build understands, opens a base PDF together with a serialized list (deserialize, migrate, replay), and serializes the list at a known revision after flushing a pending gesture; serialize and open are what epic-private-storage saves and opens."
+verify = "Unit tests show a command sequence with undo and redo serializes identically to the same sequence replayed, a newer schemaVersion is refused with a reload prompt, and the UI drops a stale revision."
+covers = ["E1.4", "CAP-1"]
+after = [2]
+hitl = false
+risk = "high"
+plan_checkpoint = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "Dummy golden corpus and fidelity runner"
+description = "Adds dummy PDFs under testdata/golden that mirror the traits the spike recorded (embedded subset TrueType and CFF fonts, standard fonts, text over images, text over table rules, rotated and cropped pages), and a runner that applies each case's edit list in the worker, compares the render with the render of the case's authored 'after' PDF within a set tolerance (or an approved snapshot where no 'after' can be authored), and reports the original-font-kept rate, locally and in CI; this entry adds the unedited cases, and each later entry adds the edit lists for its own cases. The owner's step: export the dummy 'before' and 'after' pairs from the authoring tools (a letter with an old and a new date, paragraphs grown and shrunk in each alignment, styled text) and confirm they hold no real content."
+verify = "CI renders every unedited case and passes, comparing a 'before' render with a mismatched 'after' fails the run, and the original-font-kept rate is printed."
+covers = ["E1.5", "CAP-2"]
+after = [1, 3]
+hitl = true
+risk = "medium"
+notes = ["For tests we will use dummy PDF's. Nothing real and sensitive will go to repository, yet it should be inside the project's tests directory."]
+
+[[entry]]
+id = 5
+type = "story"
+title = "Page geometry and page view"
+description = "Has the engine convert between unrotated PDF user space and MuPDF page space with CropBox, Rotate and UserUnit, supply page geometry for the UI's single viewport transform, and render every page at any zoom, so a click maps to stored PDF coordinates and nothing stored holds pixels."
+verify = "Automated tests on the corpus's rotated and cropped pages map a click on a known glyph, at several zoom levels and pixel densities, to that glyph's PDF-space box."
+covers = ["CAP-1"]
+after = [4]
+hitl = false
+risk = "medium"
+
+[[entry]]
+id = 6
+type = "story"
+title = "Text anchors, caret and selection"
+description = "Extracts each page's text from StructuredText with anchor ids derived deterministically from the base PDF, turns a click into a logical caret position, and draws the caret and mouse or shift-arrow selections from logical positions only."
+verify = "On every corpus page, clicking a word places the caret before the clicked character, the anchor ids are identical across reloads, and a drag selects exactly the characters under it."
+covers = ["CAP-1"]
+after = [3, 5]
+hitl = false
+risk = "medium"
+
+[[entry]]
+id = 7
+type = "story"
+title = "Replace text within one line"
+description = "Adds the replaceText command anchored to the base PDF, with a typing burst as one command and later edits as amendments, and the AD-6 pipeline for one line: extract, remove glyphs through the single redaction helper over the edited characters' quads, reuse the original embedded font when it can be re-embedded and has every glyph and record it in the command as embedded:<fontRef>, and write the new content stream; a mismatched originalText or bbox flags the edit instead of applying it and the page marks it. It adds the undo and redo shortcuts and buttons. Edits that outgrow the line or span lines are entry 8; fonts that cannot be re-embedded or lack a glyph are entry 9."
+verify = "The corpus's letter-date case matches its authored 'after' render with neighbouring lines, table rules and background images unchanged, and the caret keeps its logical position through typing, deleting, selecting over text, undo and redo."
+covers = ["CAP-1", "CAP-2"]
+after = [1, 6]
+hitl = false
+risk = "high"
+plan_checkpoint = true
+done_checkpoint = true
+
+[[entry]]
+id = 8
+type = "story"
+title = "Paragraph reflow"
+description = "Adds the in-house line breaker so an edit that changes a line's length reflows the rest of its paragraph on the original baseline grid, keeping indentation and left, right, centred or justified alignment; a paragraph that grows takes the free space below it when the new line fits there, and otherwise the edit still applies and the owner is warned it overlaps the content below."
+verify = "Corpus paragraph cases in each alignment, edited to grow and to shrink by a line, match their authored 'after' renders, text outside the paragraph does not move, and a grow with no free space below shows the overlap warning."
+covers = ["CAP-2"]
+after = [7]
+hitl = false
+risk = "high"
+plan_checkpoint = true
+done_checkpoint = true
+
+[[entry]]
+id = 9
+type = "story"
+title = "Font fallback and mismatch warning"
+description = "Completes the AD-6 font order with MuPDF's metric-compatible built-ins and lazily loaded, versioned OFL fonts from the app's fonts folder, extends the recorded font to builtin:<name> and bundled:<family>@<version> so replay never chooses again, and shows the 'may not match exactly' warning on a fallback; the bundled fonts' licences go in THIRD_PARTY.md."
+verify = "A corpus case whose subset font lacks a needed glyph renders with the substitute, shows the warning, and replays with the same recorded font after the edit list is serialized and reopened."
+covers = ["CAP-2", "E1.3"]
+after = [8]
+hitl = false
+risk = "medium"
+done_checkpoint = true
+
+[[entry]]
+id = 11
+type = "story"
+title = "Clean download with optional passphrase"
+description = "Builds the download in the worker: apply the edit list, save a standalone PDF with no edit list and no replaced text left in it, and, when the owner enters a passphrase, encrypt it with AES-256 through the one quoting helper, never sending the passphrase anywhere. It adds the download button and passphrase dialog to the app header, which entry 10's toolbar sits below."
+verify = "Automated checks on downloaded corpus cases show no replaced text is extractable, the file opens in a second PDF tool, and the passphrase version opens only with the passphrase, including one with quotes and spaces."
+covers = ["E1.2"]
+after = [7]
+hitl = false
+risk = "high"
+plan_checkpoint = true
+
+[[entry]]
+id = 10
+type = "story"
+title = "Toolbar text styling"
+description = "Adds the Word-style toolbar whose font, size, bold, underline and colour controls change the selected or edited text through the same font order, as edit-model commands that survive undo, redo and replay."
+verify = "Each control visibly changes the selected text, and a corpus case using every control matches its authored 'after' render after download."
+covers = ["E1.1"]
+after = [9, 11]
+hitl = false
+risk = "medium"
+done_checkpoint = true
+
+[[entry]]
+id = 12
+type = "story"
+title = "Refactor sweep"
+description = "Cleans up what the plans and reviews of entries 2 to 11 deferred; its scope is set when it starts and takes cleanup only."
+verify = "Every CI check and the golden corpus pass unchanged after the sweep."
+covers = []
+after = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+hitl = false
+risk = "low"
+
+[[entry]]
+id = 13
+type = "story"
+title = "End-to-end browser suite"
+description = "Adds a browser suite that runs the severance-letter case through the real UI on dummy PDFs (open, click the date, type, style, undo, download with and without a passphrase) and compares the result with the expected render, in CI."
+verify = "The suite passes in CI, and breaking the caret position or the download makes it fail."
+covers = ["CAP-1", "CAP-2", "E1.1", "E1.2"]
+after = [12]
+hitl = false
+risk = "medium"
